@@ -1,83 +1,123 @@
 # Two-Wheeled Self-Stabilizing Transport Platform
 
-![Project Prototype](https://via.placeholder.com/800x400?text=Insert+Image+of+Your+Robot+Here)
-*(Note: Replace the URL above with a link to an image of your robot, like the one from your presentation!)*
+[![YouTube Video](https://img.shields.io/badge/YouTube-Watch_Video-FF0000?style=for-the-badge&logo=youtube)](https://youtu.be/HDQBVCZjlgQ)
 
-## 📝 Overview
-[cite_start]This project focuses on the design and development of a two-wheeled self-stabilizing transport platform based on the inverted pendulum principle[cite: 23]. [cite_start]The system maintains balance using real-time feedback from an inertial measurement unit (MPU6050) and a closed-loop PID control algorithm[cite: 24]. 
+## Table of Contents
+1. [Abstract](#abstract)
+2. [System Architecture](#system-architecture)
+3. [Control Algorithm & PID](#control-algorithm--pid)
+4. [Hardware & Bill of Materials](#hardware--bill-of-materials)
+5. [Software Implementation](#software-implementation)
+6. [Usage & User Manual](#usage--user-manual)
+7. [Experimental Results](#experimental-results)
+8. [Future Work](#future-work)
+9. [Team Members](#team-members)
 
-[cite_start]Built with cost-optimization and accessibility in mind [cite: 121][cite_start], it serves as an educational prototype demonstrating feedback control, sensor fusion, and embedded electromechanical integration[cite: 26, 34]. [cite_start]It also features full steering and movement capabilities controlled wirelessly via a Bluetooth mobile app[cite: 128].
+---
 
-## ✨ Key Features
-* [cite_start]**Efficient PID Stabilization:** Uses a fine-tuned Proportional-Integral-Derivative (PID) loop to continuously correct posture and maintain balance[cite: 131].
-* [cite_start]**Wireless Remote Control:** Integrated HC-05 Bluetooth module allows real-time forward, backward, and steering control via a smartphone[cite: 128].
-* [cite_start]**Simplified Mechanical Design:** Lightweight, replicable chassis made from PVC materials[cite: 125].
-* **Custom Motor Drive Logic:** Includes a custom drive function to handle smooth turning, deadzones, and dual-motor mixing without hardware constraints.
+## Abstract
+This project focuses on the design and implementation of a dynamic balancing system using control system principles. The system consists of a two-wheeled platform that maintains upright stability using real-time feedback from sensors and a control algorithm. By continuously processing data from an Inertial Measurement Unit (IMU) and adjusting motor speeds via a PID controller, the platform mimics an inverted pendulum, correcting its position to prevent falling. 
 
-## 🛠️ Hardware Requirements
-* [cite_start]**Microcontroller:** Arduino Nano [cite: 122]
-* [cite_start]**IMU Sensor:** MPU6050 (6-Axis Accelerometer and Gyroscope) [cite: 56]
-* [cite_start]**Motor Driver:** L298N Dual H-Bridge [cite: 56]
-* [cite_start]**Motors:** 2x DC Gear Motors [cite: 143]
-* [cite_start]**Wireless Module:** HC-05 Bluetooth Module [cite: 128]
-* [cite_start]**Power Supply:** 12V 1000mAh Lithium Battery (Max Output 12.8V) [cite: 106, 107, 108]
-* [cite_start]**Chassis:** Custom PVC frame with wheels [cite: 125]
+Additionally, the system incorporates wireless Bluetooth control, allowing real-time user interaction and directional movement without compromising its self-balancing nature.
 
-## 🔌 Circuit & Pin Configuration
+---
 
-| Component | Arduino Pin | Notes |
-| :--- | :--- | :--- |
-| **MPU6050** | A4 (SDA), A5 (SCL) | Standard I2C. Interrupt connects to D2. |
-| **HC-05 RX** | D10 | Defined via SoftwareSerial |
-| **HC-05 TX** | D11 | Defined via SoftwareSerial |
-| **L298N ENA** | D3 | Left Motor PWM |
-| **L298N IN1** | D4 | Left Motor Direction 1 |
-| **L298N IN2** | D5 | Left Motor Direction 2 |
-| **L298N ENB** | D6 | Right Motor PWM |
-| **L298N IN3** | D7 | Right Motor Direction 1 |
-| **L298N IN4** | D8 | Right Motor Direction 2 |
+## System Architecture
 
-## 💻 Software Setup
+The robot operates as a real-time closed-loop control system:
+1. **Sensor Measurement:** An MPU6050 IMU measures the tilt angle (pitch) and angular velocity. The built-in Digital Motion Processor (DMP) processes this data at high speed (400 kHz).
+2. **Error Calculation:** The system calculates the error between the desired upright angle (setpoint = $171^{\circ}$) and the measured angle.
+3. **Control Output:** A PID controller computes the required corrective force.
+4. **Actuation:** An L298N motor driver sends PWM signals to two DC gear motors to drive the wheels in the direction of the fall, keeping the robot under its center of gravity.
 
-### Required Libraries
-You will need to install the following libraries in your Arduino IDE to compile the code:
-1. `PID_v1.h` - For the balancing algorithm.
-2. `I2Cdev.h` & `MPU6050_6Axis_MotionApps20.h` - For interfacing with the IMU and utilizing the DMP (Digital Motion Processor).
-3. `SoftwareSerial.h` - Built into Arduino IDE, used for Bluetooth communication.
-4. `LMotorController.h` - For base motor definitions (though customized drive functions are used in the loop).
+---
 
-### Tuning Parameters (Current State)
-The robot is currently tuned with the following parameters (found in the source code):
-* **Target Setpoint:** `177.5` (The mechanical "sweet spot" for perfect balance).
-* **Kp:** `45`
-* **Ki:** `270`
-* **Kd:** `2.4`
+## Control Algorithm & PID
 
-*Note: If you rebuild the chassis or change battery weight, you may need to adjust these values!*
+The core of the self-stabilization is a Proportional-Integral-Derivative (PID) controller. Through experimental tuning and iterative real-world testing, the following optimal parameters were established:
 
-## 📱 Bluetooth Commands
-The robot listens for specific characters over serial Bluetooth at a `9600` baud rate. You can use any standard Bluetooth Serial App to send these commands:
+* **Proportional ($K_p = 45$):** Reacts to the current error for fast responsiveness.
+* **Integral ($K_i = 270$):** Eliminates steady-state error to maintain a perfect vertical stance.
+* **Derivative ($K_d = 2.4$):** Predicts future error to dampen oscillations and prevent overshooting.
 
-* `F` - Move Forward
-* `B` - Move Backward
-* `L` - Spin Left
-* `R` - Spin Right
-* `G` - Forward Left
-* `I` - Forward Right
-* `S` - Stop / Stand Upright
+### Differential Motor Control
+To achieve turning motion without losing balance, a differential control strategy is used. 
+* **Straight Motion:** Both motors receive the same PID output.
+* **Turning:** A `turnSpeed` offset is added to one motor and subtracted from the other. Motor imbalance is compensated using a scaling factor of `0.6` for both the left and right motors.
 
-## 🚀 Future Improvements
-* [cite_start]Implementation of more advanced control algorithms like Linear Quadratic Regulator (LQR)[cite: 249].
-* [cite_start]Integration of Wi-Fi for extended range telemetry[cite: 250].
-* [cite_start]Upgrading to a motor driver with higher efficiency than the L298N to reduce power loss[cite: 170].
-* [cite_start]Adding a Battery Management System (BMS) for enhanced safety and longevity[cite: 174].
+---
 
-## 👥 Team Members (Group A2)
-* **Md. [cite_start]Nazmus Sakib** (Team Lead, Structure, Electrical) [cite: 10, 215]
-* **Mohammad Nurul Wara Rahat** (Control, Assembly, Safety) [cite: 5, 211]
-* **Md. [cite_start]Shahriar Suried** (Documentation, Reporting) [cite: 7, 212]
-* [cite_start]**Abdullah Atif** (Electrical, Software, Procurement) [cite: 8, 213]
-* [cite_start]**Khondoker Asif Zaman** (Software, Structure) [cite: 9, 214]
+## Hardware & Bill of Materials
 
-[cite_start]**Institution:** Bangladesh University of Engineering and Technology (BUET) [cite: 11]  
-[cite_start]**Department:** Electrical and Electronic Engineering (EEE) [cite: 11]
+The hardware was designed to be low-cost, compact, and energy-efficient. 
+
+| Component | Quantity | Cost (BDT) |
+| :--- | :---: | :---: |
+| Arduino Nano | 1 | 580 |
+| MPU6050 IMU | 1 | 360 |
+| L298N Motor Driver | 1 | 185 |
+| Bluetooth Module (HC-05/06) | 1 | 450 |
+| DC Gear Motor | 2 | 1700 |
+| Wheel | 2 | 600 |
+| 12V 3000mAh LiPo Battery | 1 | 1745 |
+| LiPo Battery Charger | 1 | 500 |
+| PVC Board (Chassis) | 1 | 220 |
+| Miscellaneous (Wires, Screws) | - | 700 |
+| **Total** | | **7040 BDT** |
+
+---
+
+## Software Implementation
+
+### Real-Time Execution
+The firmware relies on interrupt-driven sensor updates. The control loop continuously executes, updating motor outputs every 10ms. When the MPU6050's FIFO buffer is ready, orientation variables are immediately refreshed.
+
+### Safety Mechanism
+A critical software-based safety feature is implemented to prevent hardware damage and uncontrolled motion. If the platform tilts beyond a safe operational threshold (**$\pm19^{\circ}$ from the vertical setpoint**), the motors are immediately shut down.
+
+---
+
+## Usage & User Manual
+
+### Initialization
+1. Place the robot on a flat, even surface.
+2. Hold the robot in an upright, vertical position.
+3. Power on the system.
+4. Release it slowly; the PID controller will engage and the robot will balance automatically.
+
+### Bluetooth Controls
+Connect to the Bluetooth module using a standard serial terminal app on your smartphone (Baud Rate: 9600). Send the following character commands to drive the robot:
+
+* **`F`** : Move Forward (Increases setpoint to tilt forward)
+* **`B`** : Move Backward (Decreases setpoint to tilt backward)
+* **`L`** : Turn Left (Applies differential negative speed)
+* **`R`** : Turn Right (Applies differential positive speed)
+* **`S`** : Stop (Resets setpoint to original upright angle and zeroes turn speed)
+
+---
+
+## Experimental Results
+Initial testing without tuned parameters resulted in significant oscillations. After systematic tuning of the PID values, the system demonstrated:
+* Smooth forward and backward motion.
+* Fast response to external disturbances (e.g., manual pushes).
+* Minimized steady-state error and stable hovering.
+* Reliable execution of the automatic safety shutdown under extreme tilt conditions.
+
+---
+
+## Future Work
+While the current prototype successfully demonstrates self-balancing, future iterations could include:
+* Implementation of advanced control algorithms, such as **Linear Quadratic Regulator (LQR)** or fuzzy logic control.
+* Integration of ultrasonic or LiDAR sensors for obstacle detection and autonomous navigation.
+* Upgrading to higher precision sensors, brushless DC motors, and a more robust chassis for higher payload capacities.
+
+---
+
+## Team Members
+This project was developed for **EEE 318: Control System I Laboratory (July 2025)** at the Bangladesh University of Engineering and Technology (BUET) by **Section A2, Group 02**:
+
+* **Md. Nazmus Sakib** (Team Lead, Electrical System, Component Selection) - *Student ID: 2106061*
+* **Mohammad Nurul Wara Rahat** (Safety, Assembly, Control) - *Student ID: 2106035*
+* **Md. Shahriar Suried** (Documentation, Project Report) - *Student ID: 2106038*
+* **Abdullah Atif** (Electrical & Software) - *Student ID: 2106046*
+* **Khondoker Asif Zaman** (Software, Structure) - *Student ID: 2106060*
